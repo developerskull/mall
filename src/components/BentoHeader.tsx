@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import {
   Bell,
+  BrainCircuit,
   ChevronDown,
   CloudRain,
   MapPin,
@@ -32,6 +33,7 @@ interface BentoHeaderProps {
   onRefreshPrices: () => void;
   onOpenBasketDrawer: () => void;
   onSelectTab: (tab: ActiveTab) => void;
+  onOpenMlModal?: () => void;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
 }
 
@@ -51,6 +53,7 @@ export function BentoHeader({
   onRefreshPrices,
   onOpenBasketDrawer,
   onSelectTab,
+  onOpenMlModal,
   searchInputRef,
 }: BentoHeaderProps) {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -88,39 +91,51 @@ export function BentoHeader({
           </button>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => (mobileSearchOpen ? setMobileSearchOpen(false) : openMobileSearch())}
-              className={`flex h-9 w-9 items-center justify-center rounded-full border transition active:scale-90 ${
+              className={`flex h-8 w-8 items-center justify-center rounded-full border transition active:scale-90 ${
                 mobileSearchOpen || searchQuery
                   ? 'border-orange-600 bg-orange-600 text-white dark:border-orange-500 dark:bg-orange-500'
                   : 'border-[#EAE6E1] bg-white text-zinc-700 dark:border-[#243044] dark:bg-[#131A26] dark:text-slate-200'
               }`}
               aria-label="Toggle search"
             >
-              <Search className="h-4 w-4" />
+              <Search className="h-3.5 w-3.5" />
             </button>
+
+            {onOpenMlModal && (
+              <button
+                type="button"
+                onClick={onOpenMlModal}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-orange-200 bg-orange-50 text-orange-700 active:scale-90 transition dark:border-orange-500/35 dark:bg-orange-500/15 dark:text-orange-300"
+                aria-label="View trained ML models"
+                title="ML Model Scorecard"
+              >
+                <BrainCircuit className="h-3.5 w-3.5" />
+              </button>
+            )}
 
             <button
               type="button"
               onClick={onRefreshPrices}
               disabled={isRefreshing}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#EAE6E1] bg-white text-zinc-700 active:scale-90 transition dark:border-[#243044] dark:bg-[#131A26] dark:text-slate-200"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-[#EAE6E1] bg-white text-zinc-700 active:scale-90 transition dark:border-[#243044] dark:bg-[#131A26] dark:text-slate-200"
               aria-label="Refresh prices"
             >
               <RefreshCw
-                className={`h-4 w-4 ${isRefreshing ? 'animate-spin text-orange-600 dark:text-orange-400' : ''}`}
+                className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin text-orange-600 dark:text-orange-400' : ''}`}
               />
             </button>
 
             <button
               type="button"
               onClick={onToggleTheme}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#EAE6E1] bg-white text-zinc-700 active:scale-90 transition dark:border-[#243044] dark:bg-[#131A26] dark:text-slate-200"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-[#EAE6E1] bg-white text-zinc-700 active:scale-90 transition dark:border-[#243044] dark:bg-[#131A26] dark:text-slate-200"
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
             >
-              {darkMode ? <Sun className="h-4 w-4 text-orange-400" /> : <Moon className="h-4 w-4" />}
+              {darkMode ? <Sun className="h-3.5 w-3.5 text-orange-400" /> : <Moon className="h-3.5 w-3.5" />}
             </button>
           </div>
         </div>
@@ -179,6 +194,18 @@ export function BentoHeader({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {onOpenMlModal && (
+              <button
+                type="button"
+                onClick={onOpenMlModal}
+                className="inline-flex items-center gap-1 rounded-xl border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-xs font-bold text-orange-700 hover:bg-orange-100 active:scale-95 transition dark:border-orange-500/35 dark:bg-orange-500/15 dark:text-orange-300"
+                title="View trained ML models"
+              >
+                <BrainCircuit className="h-3.5 w-3.5" />
+                <span>ML</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onRefreshPrices}

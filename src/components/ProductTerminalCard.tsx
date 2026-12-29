@@ -191,11 +191,16 @@ export function ProductTerminalCard({
             </span>
           )}
 
-          {maxSavingsAcrossApps > 0 && (
-            <span className="shrink-0 rounded-md bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-300 tabular-nums">
-              Save ₹{maxSavingsAcrossApps}
+          <div className="flex flex-col items-end gap-1 shrink-0">
+            {maxSavingsAcrossApps > 0 && (
+              <span className="rounded-md bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-300 tabular-nums">
+                Save ₹{maxSavingsAcrossApps}
+              </span>
+            )}
+            <span className="rounded-md bg-orange-50 border border-orange-200/70 px-1.5 py-0.5 text-[9.5px] font-semibold text-orange-700 dark:border-orange-500/25 dark:bg-orange-500/10 dark:text-orange-300 tabular-nums">
+              ML ~{snapshot.mlPredictedDiscountPct}% disc
             </span>
-          )}
+          </div>
         </div>
 
         {/* Tablet (md to <desk) inline spark bar */}
@@ -269,6 +274,14 @@ export function ProductTerminalCard({
                 {maxSavingsAcrossApps > 0 && (
                   <span className="rounded bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-300 tabular-nums">
                     Save ₹{maxSavingsAcrossApps}
+                  </span>
+                )}
+                <span className="rounded bg-orange-50 border border-orange-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700 dark:border-orange-500/25 dark:bg-orange-500/10 dark:text-orange-300 tabular-nums">
+                  ML ~{snapshot.mlPredictedDiscountPct}% disc
+                </span>
+                {snapshot.mlStockoutRiskPct >= 15 && (
+                  <span className="rounded bg-amber-50 border border-amber-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:border-amber-500/25 dark:bg-amber-500/15 dark:text-amber-300 tabular-nums">
+                    {snapshot.mlStockoutRiskPct}% OOS risk
                   </span>
                 )}
               </div>

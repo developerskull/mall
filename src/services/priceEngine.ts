@@ -11,8 +11,14 @@ import {
   PincodePreset,
   PlatformId,
   PlatformMeta,
-  STORE_ATLAS_BENCHMARKS,
 } from '../data/mockCatalog';
+import {
+  STORE_ATLAS_CALIBRATION,
+  predictBlinkitVelocityIndex,
+  predictOrderEtaMinutes,
+  predictZeptoDiscountPct,
+  predictZeptoStockoutRisk,
+} from './mlPredictor';
 
 export type SortMode = 'cheapest' | 'fastest' | 'best-value';
 
@@ -44,6 +50,9 @@ export interface ProductMarketSnapshot {
   maxEta: number;
   maxSavingsAcrossApps: number;
   inStockCount: number;
+  mlPredictedDiscountPct: number;
+  mlStockoutRiskPct: number;
+  mlDemandVelocityIndex: number;
 }
 
 export interface BasketItemRef {
@@ -207,8 +216,11 @@ export function resolvePincodeProfile(rawPincode: string): PincodePreset {
   const surgeFees = {} as Record<PlatformId, number>;
   const priceFactors = {} as Record<PlatformId, number>;
 
-  // Calibrate ETA scale subtly using empirical store observations when present
-  const etaCalibration = region.observedAvgEta ? Math.round((region.observedAvgEta - 20.5) * 0.6) : 0;
+  // Calibrate ETA scale using ML order baseline + empirical store observations when present
+  const mlBaseEta = predictOrderEtaMinutes({ city: region.city, timeOfDay: 'Evening' });
+  const etaCalibration = region.observedAvgEta
+    ? Math.round((region.observedAvgEta - mlBaseEta) * 0.6)
+    : 0;
 
   for (const p of PLATFORMS) {
     const uEta = seededUnit(`${clean}:${p.id}:eta`);
@@ -274,6 +286,29 @@ export function getItemMarketSnapshot(
 
   const blinkitCatFactor = BLINKIT_BENCHMARKS.categories[item.category]?.priceFactor ?? 1.0;
 
+  // Trained ML predictions (RandomForest discount %, LogisticRegression OOS risk, GradientBoosting demand velocity)
+  const mlDiscountPct = predictZeptoDiscountPct({
+    cacheKey: item.id,
+    mrpInr: item.mrp,
+    weightInGms: item.weightInGms,
+    category: item.category,
+  });
+  const mlOosRisk = predictZeptoStockoutRisk({
+    cacheKey: item.id,
+    mrpInr: item.mrp,
+    weightInGms: item.weightInGms,
+    discountPct: mlDiscountPct,
+    category: item.category,
+  });
+  const mlVelocityIndex = predictBlinkitVelocityIndex({
+    cacheKey: `${pincodeProfile.blinkitTier}:${item.id}`,
+    mrpInr: item.mrp,
+    weightInGms: item.weightInGms,
+    category: item.category,
+    blinkitTier: pincodeProfile.blinkitTier,
+  });
+  const cityDiscDelta = STORE_ATLAS_CALIBRATION.cityDiscountDeltas[pincodeProfile.city] ?? 0;
+
   for (const platform of PLATFORMS) {
     const seedBase = `${pincodeProfile.pincode}:${item.id}:${platform.id}`;
     let inStock: boolean;
@@ -299,14 +334,18 @@ export function getItemMarketSnapshot(
       const maxAllowed = item.isPackagedMrpStrict ? item.mrp : Math.round(item.mrp * 1.05);
       price = Math.min(maxAllowed, Math.max(minAllowed, Math.round(rawZepto)));
     } else {
+      const ebStats = STORE_ATLAS_CALIBRATION.platforms[platform.id];
+      const oosThreshold = Math.min(0.14, Math.max(0.03, mlOosRisk * 0.55 + (1 - ebStats.shrunkInStockRate) * 0.12));
       const stockRoll = seededUnit(`${seedBase}:stock`);
-      inStock = !(stockRoll < 0.08 && nonZeptoOosUsed < 1);
+      inStock = !(stockRoll < oosThreshold && nonZeptoOosUsed < 1);
       if (!inStock) nonZeptoOosUsed += 1;
 
       const spreadRoll = seededUnit(`${seedBase}:price`);
+      // High-velocity items tighten Blinkit markup smoothly using trained Gradient Boosting velocity
+      const velocityAdj = platform.id === 'blinkit' ? 1.03 - mlVelocityIndex * 0.03 : 1.0;
       const factor =
         platform.id === 'blinkit'
-          ? pincodeProfile.priceFactors.blinkit * blinkitCatFactor
+          ? pincodeProfile.priceFactors.blinkit * blinkitCatFactor * velocityAdj
           : pincodeProfile.priceFactors[platform.id];
 
       if (platform.id === 'blinkit') {
@@ -325,34 +364,36 @@ export function getItemMarketSnapshot(
           : 'JioMart Atlas';
       }
 
-      const atlasStats = STORE_ATLAS_BENCHMARKS.platforms[platform.id];
       const anchor = item.zeptoPrice;
+      const mlAnchorPrice = item.mrp * (1 - mlDiscountPct / 100);
       let rawPrice: number;
       if (platform.id === 'jiomart' && EDA_BENCHMARKS.jiomart.samplePriceAnchors[item.id]) {
         rawPrice = EDA_BENCHMARKS.jiomart.samplePriceAnchors[item.id];
       } else if (platform.id === 'bbnow') {
-        // Empirical quartile discount-to-MRP curve from BigBasket EDA (27,555 SKUs) + Store Atlas
+        // Blend BigBasket quartile curve + Empirical Bayes prior + trained SKU price expectation
         const ratios = EDA_BENCHMARKS.bigbasket.quartileSaleToMrpRatio;
         const bbRatio = item.mrp <= 100 ? ratios.low : item.mrp <= 250 ? ratios.mid : ratios.high;
         const bbBaseline = item.mrp * bbRatio;
-        const blended = bbBaseline * 0.45 + anchor * 0.55;
-        const delta = (spreadRoll - 0.45) * (anchor <= 50 ? 5 : 14);
+        const blended = bbBaseline * 0.38 + anchor * 0.42 + mlAnchorPrice * 0.20;
+        const delta = (spreadRoll - 0.45) * (anchor <= 50 ? 5 : 13);
         rawPrice = Math.round(blended * pincodeProfile.priceFactors.bbnow + delta);
       } else if (platform.id === 'instamart') {
-        // Store Atlas Swiggy Instamart calibration (20.85% avg discount, 85.8% sold below MRP)
-        const sellsBelowMrp = seededUnit(`${seedBase}:belowMrp`) * 100 < atlasStats.soldBelowMrpPct;
-        const targetDiscFactor = sellsBelowMrp ? 1 - (atlasStats.avgDiscountPct * 0.42) / 100 : 1.0;
+        // Store Atlas Empirical Bayes calibration (22.3% shrunk disc) + trained RF SKU discount
+        const sellsBelowMrp = seededUnit(`${seedBase}:belowMrp`) * 100 < ebStats.shrunkBelowMrpPct;
+        const effDisc = Math.max(0, (ebStats.shrunkDiscountPct + cityDiscDelta) * 0.40 + mlDiscountPct * 0.28);
+        const targetDiscFactor = sellsBelowMrp ? 1 - effDisc / 100 : 1.0;
         const atlasAnchor = item.mrp * targetDiscFactor;
-        const blended = atlasAnchor * 0.35 + anchor * 0.65;
-        const delta = (spreadRoll - 0.45) * (anchor <= 50 ? 5 : 13);
+        const blended = atlasAnchor * 0.38 + anchor * 0.62;
+        const delta = (spreadRoll - 0.45) * (anchor <= 50 ? 5 : 12);
         rawPrice = Math.round(blended * factor + delta);
       } else if (platform.id === 'jiomart') {
-        // Store Atlas JioMart calibration (95.0% sold below MRP, 22.2% avg discount)
-        const sellsBelowMrp = seededUnit(`${seedBase}:belowMrp`) * 100 < atlasStats.soldBelowMrpPct;
-        const targetDiscFactor = sellsBelowMrp ? 1 - (atlasStats.avgDiscountPct * 0.45) / 100 : 1.0;
+        // Store Atlas Empirical Bayes calibration (90.6% shrunk <MRP, 22.97% shrunk disc) + RF prior
+        const sellsBelowMrp = seededUnit(`${seedBase}:belowMrp`) * 100 < ebStats.shrunkBelowMrpPct;
+        const effDisc = Math.max(0, (ebStats.shrunkDiscountPct + cityDiscDelta) * 0.42 + mlDiscountPct * 0.28);
+        const targetDiscFactor = sellsBelowMrp ? 1 - effDisc / 100 : 1.0;
         const atlasAnchor = item.mrp * targetDiscFactor;
-        const blended = atlasAnchor * 0.35 + anchor * 0.65;
-        const delta = (spreadRoll - 0.48) * (anchor <= 50 ? 5 : 13);
+        const blended = atlasAnchor * 0.38 + anchor * 0.62;
+        const delta = (spreadRoll - 0.48) * (anchor <= 50 ? 5 : 12);
         rawPrice = Math.round(blended * factor + delta);
       } else if (anchor <= 35) {
         const offset = Math.round((spreadRoll - 0.45) * 6);
@@ -451,6 +492,9 @@ export function getItemMarketSnapshot(
     maxEta,
     maxSavingsAcrossApps: Math.max(0, Math.round(maxPrice - minPrice)),
     inStockCount: inStockQuotes.length,
+    mlPredictedDiscountPct: Number(mlDiscountPct.toFixed(1)),
+    mlStockoutRiskPct: Math.round(mlOosRisk * 100),
+    mlDemandVelocityIndex: Number(mlVelocityIndex.toFixed(2)),
   };
 }
 

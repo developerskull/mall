@@ -21,6 +21,7 @@ import {
   PlatformId,
 } from '../data/mockCatalog';
 import { PlatformBasketBreakdown, SmartBasketSummary } from '../services/priceEngine';
+import { predictOrderDiscountInr } from '../services/mlPredictor';
 import { AnimatedNumber } from './AnimatedNumber';
 
 interface BasketOptimizerPanelProps {
@@ -51,6 +52,20 @@ export function BasketOptimizerPanel({
   const activeExpandedId = expandedPlatformId ?? winner?.platformId ?? null;
 
   const activeItems = MOCK_CATALOG.filter((item) => (basketQuantities[item.id] ?? 0) > 0);
+  const avgUnitPrice =
+    activeItems.length > 0
+      ? Math.round(activeItems.reduce((sum, i) => sum + i.basePrice, 0) / activeItems.length)
+      : 60;
+  const mlCouponEst =
+    summary.totalUnits > 0
+      ? Math.round(
+          predictOrderDiscountInr({
+            quantity: summary.totalUnits,
+            unitPrice: avgUnitPrice,
+            city: pincodeProfile.city,
+          })
+        )
+      : 0;
 
   const renderBreakdownDetails = (row: PlatformBasketBreakdown) => (
     <div className="mt-2.5 border-t border-[#EAE6E1] pt-2.5 text-xs space-y-1.5 dark:border-[#1E293B] animate-subtle-pop">
@@ -290,6 +305,17 @@ export function BasketOptimizerPanel({
                         {summary.mostExpensiveCompleteOrAny.platform.shortName}
                       </span>
                     )}
+                </div>
+              )}
+
+              {mlCouponEst > 0 && (
+                <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-orange-200/80 bg-white/90 px-2.5 py-1.5 text-[11px] dark:border-orange-500/25 dark:bg-[#0E141F]">
+                  <span className="font-medium text-zinc-600 dark:text-slate-300">
+                    ML Order Coupon Est.
+                  </span>
+                  <span className="tabular-nums font-bold text-orange-700 dark:text-orange-300">
+                    ~₹{mlCouponEst}
+                  </span>
                 </div>
               )}
 

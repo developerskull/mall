@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   Bell,
+  BrainCircuit,
   CloudRain,
   Compass,
   Filter,
@@ -35,6 +36,7 @@ import { ActiveTab, BentoHeader } from './BentoHeader';
 import { CompareMatrixView } from './CompareMatrixView';
 import { KpiBentoStrip } from './KpiBentoStrip';
 import { MobileBottomNav } from './MobileBottomNav';
+import { ModelInsightsModal } from './ModelInsightsModal';
 import { PincodeModal } from './PincodeModal';
 import { ProductTerminalCard } from './ProductTerminalCard';
 
@@ -148,12 +150,13 @@ export function AppShell() {
   const [pincodeModalOpen, setPincodeModalOpen] = useState<boolean>(false);
   const [tabletDrawerOpen, setTabletDrawerOpen] = useState<boolean>(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState<boolean>(false);
+  const [mlModalOpen, setMlModalOpen] = useState<boolean>(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const deferredSearchQuery = useDeferredValue(searchQuery);
 
   useEffect(() => {
-    const anyOverlayOpen = pincodeModalOpen || tabletDrawerOpen || mobileSheetOpen;
+    const anyOverlayOpen = pincodeModalOpen || tabletDrawerOpen || mobileSheetOpen || mlModalOpen;
     if (!anyOverlayOpen) return;
 
     const prevOverflow = document.body.style.overflow;
@@ -163,6 +166,7 @@ export function AppShell() {
       if (e.key === 'Escape') {
         setTabletDrawerOpen(false);
         setMobileSheetOpen(false);
+        setMlModalOpen(false);
       }
     };
     const onResize = () => {
@@ -182,7 +186,7 @@ export function AppShell() {
       window.removeEventListener('keydown', onEsc);
       window.removeEventListener('resize', onResize);
     };
-  }, [pincodeModalOpen, tabletDrawerOpen, mobileSheetOpen]);
+  }, [pincodeModalOpen, tabletDrawerOpen, mobileSheetOpen, mlModalOpen]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -750,8 +754,20 @@ export function AppShell() {
           </div>
         </div>
 
-        {/* Footer: Subtle Dataset Indicator + Dark-Mode Switch */}
-        <div className="pt-3 border-t border-[#EAE6E1] dark:border-[#1E293B] space-y-2.5">
+        {/* Footer: Subtle Dataset Indicator + ML Scorecard + Dark-Mode Switch */}
+        <div className="pt-3 border-t border-[#EAE6E1] dark:border-[#1E293B] space-y-2">
+          <button
+            type="button"
+            onClick={() => setMlModalOpen(true)}
+            className="flex w-full items-center justify-between rounded-xl border border-orange-200/80 bg-orange-50/75 px-3 py-1.5 text-[11px] font-bold text-orange-700 hover:bg-orange-100/80 active:scale-95 transition dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-300 dark:hover:bg-orange-500/20"
+          >
+            <span className="flex items-center gap-1.5">
+              <BrainCircuit className="h-3.5 w-3.5" />
+              <span>ML Models Active</span>
+            </span>
+            <span className="tabular-nums text-[10px] opacity-85">5 Fit</span>
+          </button>
+
           <div className="flex items-center justify-between px-1 text-[10px] font-medium text-zinc-500 dark:text-slate-400 tabular-nums">
             <span>{MOCK_CATALOG.length.toLocaleString('en-IN')} SKUs</span>
             <span>•</span>
@@ -806,6 +822,7 @@ export function AppShell() {
           onRefreshPrices={handleRefreshPrices}
           onOpenBasketDrawer={() => setTabletDrawerOpen(true)}
           onSelectTab={setActiveTab}
+          onOpenMlModal={() => setMlModalOpen(true)}
           searchInputRef={searchInputRef}
         />
 
@@ -843,10 +860,20 @@ export function AppShell() {
                   Grounded in Zepto.xlsx + Products CSV ({MOCK_CATALOG.length.toLocaleString('en-IN')} SKUs),
                   Blinkit dataset ({BLINKIT_BENCHMARKS.totalRecords.toLocaleString('en-IN')} rows),
                   Address/Orders CSV ({PINCODE_DIRECTORY.length} PINs, {ORDER_BENCHMARKS.totalOrders} orders),
-                  BigBasket/JioMart EDA curves &amp; Store Atlas 5-app store telemetry; live ETAs &amp; surge simulated.
+                  BigBasket/JioMart EDA curves &amp; Store Atlas 5-app telemetry with live scikit-learn inference.
                 </span>
               </span>
-              <span className="tabular-nums">LocalStorage Synced</span>
+              <div className="flex items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setMlModalOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-orange-200 bg-orange-50 px-2 py-0.5 text-[11px] font-bold text-orange-700 hover:bg-orange-100 dark:border-orange-500/30 dark:bg-orange-500/15 dark:text-orange-300"
+                >
+                  <BrainCircuit className="h-3 w-3" />
+                  View ML Scorecard
+                </button>
+                <span className="tabular-nums">LocalStorage Synced</span>
+              </div>
             </div>
           </footer>
         </main>
@@ -935,6 +962,12 @@ export function AppShell() {
         currentProfile={pincodeProfile}
         onClose={() => setPincodeModalOpen(false)}
         onSelectPincode={setPincode}
+      />
+
+      {/* ML MODEL SCORECARD MODAL */}
+      <ModelInsightsModal
+        isOpen={mlModalOpen}
+        onClose={() => setMlModalOpen(false)}
       />
     </div>
   );
