@@ -1,0 +1,13 @@
+{
+  "totalOrders": 841,
+  "totalProductsCsv": 150,
+  "totalPincodesCsv": 200,
+  "totalDarkStoresCsv": 25,
+  "avgDeliveryMins": 20.5,
+  "avgDiscountInr": 213.02,
+  "timeOfDayAvgEta": {
+    "Afternoon": 20.7,
+    "Evening": 20.5,
+    "Morning": 20.4
+  }
+}

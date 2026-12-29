@@ -1,0 +1,58 @@
+{
+  "sampleStoresTotal": 36,
+  "fullDatasetStores": 12823,
+  "fullDatasetApps": 21,
+  "fullDatasetCities": 1138,
+  "platforms": {
+    "blinkit": {
+      "avgDiscountPct": 27.75,
+      "soldBelowMrpPct": 86.1,
+      "promisedEtaMins": 8,
+      "openAllDay": true,
+      "hoursLabel": "24×7 Express",
+      "avgStoreSkus": 27930,
+      "avgAddressSkus": 74523,
+      "storeInStockPct": 81.2
+    },
+    "zepto": {
+      "avgDiscountPct": 21.65,
+      "soldBelowMrpPct": 84.9,
+      "promisedEtaMins": 10,
+      "openAllDay": true,
+      "hoursLabel": "24×7 Dark Store",
+      "avgStoreSkus": 24785,
+      "avgAddressSkus": 24785,
+      "storeInStockPct": 44.0
+    },
+    "instamart": {
+      "avgDiscountPct": 20.85,
+      "soldBelowMrpPct": 85.8,
+      "promisedEtaMins": 9,
+      "openAllDay": true,
+      "hoursLabel": "24×7 Primary",
+      "avgStoreSkus": 24584,
+      "avgAddressSkus": 35414,
+      "storeInStockPct": 62.4
+    },
+    "bbnow": {
+      "avgDiscountPct": 21.25,
+      "soldBelowMrpPct": 81.15,
+      "promisedEtaMins": 14,
+      "openAllDay": true,
+      "hoursLabel": "24×7 BB Now",
+      "avgStoreSkus": 25594,
+      "avgAddressSkus": 27600,
+      "storeInStockPct": 87.9
+    },
+    "jiomart": {
+      "avgDiscountPct": 22.2,
+      "soldBelowMrpPct": 95.0,
+      "promisedEtaMins": 18,
+      "openAllDay": false,
+      "hoursLabel": "06:00–23:00",
+      "avgStoreSkus": 4225,
+      "avgAddressSkus": 4225,
+      "storeInStockPct": 100.0
+    }
+  }
+}

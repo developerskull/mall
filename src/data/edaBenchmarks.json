@@ -1,0 +1,29 @@
+{
+  "bigbasket": {
+    "totalProducts": 27555,
+    "meanSalePrice": 322.51,
+    "meanMarketPrice": 382.06,
+    "medianSalePrice": 190,
+    "medianMarketPrice": 220,
+    "q25SalePrice": 95,
+    "q25MarketPrice": 100,
+    "q75SalePrice": 359,
+    "q75MarketPrice": 425,
+    "meanRating": 3.94,
+    "highRatedCount": 10264,
+    "quartileSaleToMrpRatio": {
+      "low": 0.95,
+      "mid": 0.864,
+      "high": 0.845
+    }
+  },
+  "jiomart": {
+    "totalItems": 162313,
+    "categoriesCount": 6,
+    "subcategoriesCount": 72,
+    "samplePriceAnchors": {
+      "tender-coconut-58-g": 49,
+      "banana-robusta-6-pcs": 44
+    }
+  }
+}
